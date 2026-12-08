@@ -1,0 +1,64 @@
+spring:
+  application:
+    name: video-processor
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      # Confirmacao de todas as replicas e produtor idempotente: sem perda e sem duplicata no envio.
+      acks: all
+      properties:
+        enable.idempotence: true
+    consumer:
+      group-id: video-processor
+      # Grupo novo comeca do inicio: nada que ja estava no topico e ignorado.
+      auto-offset-reset: earliest
+      # Processamento longo: um video por poll e ate 15 min entre polls antes de o Kafka
+      # considerar o consumidor morto e redistribuir a particao (ver ADR 0002).
+      max-poll-records: 1
+      properties:
+        max.poll.interval.ms: ${KAFKA_MAX_POLL_INTERVAL_MS:900000}
+    listener:
+      # Offset confirmado mensagem a mensagem, so depois que o listener termina.
+      ack-mode: record
+      # Videos processados em paralelo por pod (limitado pelo numero de particoes).
+      concurrency: ${KAFKA_CONCORRENCIA:2}
+      observation-enabled: true
+    template:
+      observation-enabled: true
+
+fiapx:
+  topicos:
+    solicitado: video.processamento.solicitado
+    eventos: video.processamento.eventos
+    particoes: ${KAFKA_PARTICOES:6}
+  retry:
+    # 1 tentativa normal + 3 retries (10 s, 30 s, 90 s) e depois o -dlt.
+    tentativas: ${RETRY_TENTATIVAS:4}
+    intervalo-inicial-ms: ${RETRY_INTERVALO_INICIAL_MS:10000}
+    multiplicador: 3.0
+    intervalo-maximo-ms: 300000
+  processamento:
+    ffmpeg: ${FIAPX_FFMPEG:ffmpeg}
+    frames-por-segundo: 1
+    pasta-trabalho: ${FIAPX_PASTA_TRABALHO:${java.io.tmpdir}/fiapx-processor}
+  armazenamento:
+    bucket: ${S3_BUCKET:fiapx-videos}
+    regiao: ${AWS_REGION:us-east-1}
+    # Vazio = S3 da AWS. No docker-compose: http://minio:9000
+    endpoint: ${S3_ENDPOINT:}
+
+server:
+  port: ${PORT:8081}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}

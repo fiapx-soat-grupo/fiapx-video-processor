@@ -1,0 +1,25 @@
+# Maven
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/
+.settings/
+.classpath
+.project
+
+# Pastas de trabalho da aplicacao (videos, frames e zips gerados localmente)
+uploads/
+outputs/
+temp/
+
+# Segredos: o arquivo real nunca entra no git, so o .example
+.env
+application-local.yml
+*-secret.yaml
+
+*.log
